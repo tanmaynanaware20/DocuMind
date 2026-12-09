@@ -1,203 +1,126 @@
-# DocuMind
+# DocuMind — AI Legal Document Analysis & Contract Assistant
 
-> **Enterprise Document Intelligence & Knowledge Management Platform**  
-> *"Your documents, finally under control."*
-
-DocuMind is a production-grade SaaS application designed to organize, index, search, compare, understand, and extract structured insights from large collections of enterprise documents with zero-hallucination source citations.
+> **Enterprise Legal-Document Intelligence Platform**  
+> Analyze contracts, extract critical clauses and obligations, flag legal risks, compare document revisions, and query your portfolio with grounded, page-cited answers powered by **LangChain**, **LangGraph**, and **FastAPI**.
 
 ---
 
 ## Architecture Overview
 
-DocuMind follows a clean, decoupled architecture:
-
 ```
 ┌────────────────────────────────────────────────────────┐
-│                   React 19 SPA Client                  │
-│       Vite • TypeScript • Tailwind CSS • Lucide        │
-│       Executive Simulator • Document Workspace        │
+│               React 19 + TypeScript Dashboard          │
+│       Vite • Tailwind CSS • Compare • Chat • Reports   │
 └───────────────────────────┬────────────────────────────┘
-                            │ Reverse Proxy /api
+                            │ REST API (/api or VITE_API_URL)
 ┌───────────────────────────▼────────────────────────────┐
-│              FastAPI Python 3.13 Backend Engine        │
+│            FastAPI Python Backend (Port 8000)          │
 │  ┌───────────────────────┐  ┌────────────────────────┐ │
-│  │ Multi-Format Parser   │  │ Hybrid Dense + BM25    │ │
-│  │ PyMuPDF (PDF)         │  │ RAG Vector Engine      │ │
-│  │ python-docx (DOCX)    │  │ 128-dim Cosine Sim     │ │
-│  │ pandas/openpyxl (XLSX)│  │ Reciprocal Rank Fusion │ │
+│  │ LangGraph Legal Agent │  │ Multi-Format Parsers   │ │
+│  │ • Intent & HyDE Expand│  │ • PyMuPDF (PDF)        │ │
+│  │ • Hybrid Dense + BM25 │  │ • python-docx (DOCX)   │ │
+│  │ • Clause & Risk Audit │  │ • pandas/openpyxl      │ │
+│  │ • Grounded Synthesis  │  │ • SimHash Dedup & OCR  │ │
 │  └───────────────────────┘  └────────────────────────┘ │
-│  ┌───────────────────────┐  ┌────────────────────────┐ │
-│  │ Pydantic Structured   │  │ ReportLab PDF Audit    │ │
-│  │ Extraction Service    │  │ Report Generator       │ │
-│  └───────────────────────┘  └────────────────────────┘ │
-└───────────────────────────┬────────────────────────────┘
-                            │
-┌───────────────────────────▼────────────────────────────┐
-│      SQLAlchemy ORM + SQLite (Dev) / PostgreSQL (Prod) │
-│           Tamper-Evident Audit Trails & Sessions       │
-└────────────────────────────────────────────────────────┘
+└──────────────┬───────────────────────────┬─────────────┘
+               │                           │
+┌──────────────▼───────────┐ ┌─────────────▼─────────────┐
+│ SQLAlchemy + PostgreSQL  │ │  Redis Cache & Task State │
+│ (pgvector / SQLite Dev)  │ │  (In-Memory Fallback)     │
+└──────────────────────────┘ └───────────────────────────┘
 ```
 
 ---
 
 ## Core Capabilities
 
-1. **Multi-Format Document Ingestion**:
-   - Layout-aware extraction across PDF (`PyMuPDF`), Word (`python-docx`), Excel/CSV (`pandas`, `openpyxl`), and TXT.
-   - Page-preserving semantic chunker retaining strict page boundaries for citations.
-
-2. **Neural Hybrid RAG & Exact Page Citations**:
-   - Hybrid retrieval combining dense vector similarity with BM25 keyword matching via Reciprocal Rank Fusion (RRF).
-   - Verifiable citation cards showing exact page numbers, confidence match scores, and verbatim text snippets.
-
-3. **Multi-Session Document Conversations**:
-   - Persistent conversation threads scoped to individual documents, collections, or the entire enterprise portfolio.
-   - Interactive follow-up question chips and citation previews.
-
-4. **Document Comparison & Redline Diff Engine**:
-   - Automated contract comparison between versions (e.g. MSA v1.0 vs v2.1).
-   - Side-by-side redline diffs tracking additions, deletions, modifications, and executive risk flags.
-
-5. **Pydantic Structured Information Extraction**:
-   - Entity extraction into validated Pydantic models: Signatories, Organizations, Monetary Values & Liability Caps, Deadlines, and Critical Clauses.
-   - Exportable structured JSON with zero fabricated fields.
-
-6. **Executive Intelligence & ReportLab PDF Generation**:
-   - One-click generation and download of professional PDF audit reports formatted with ReportLab.
-   - Comprehensive system activity audit trails with CSV and JSON export.
-
-7. **Enterprise Security & Zero-Retention Compliance**:
-   - Bcrypt password hashing and JWT authentication.
-   - RBAC user data isolation, API key generation, active session revocation, and 2FA support.
-   - Strict zero-data-retention and zero-training guarantee.
+1. **Agentic Legal RAG (`LangGraph` + `LangChain`)**:
+   - Four-stage `StateGraph` workflow: **Classify Intent & HyDE Expand → Hybrid Dense + BM25 + RRF Retrieval → Clause & Risk Signal Detection → Grounded Citation Synthesis**.
+   - Supports **OpenAI** (`gpt-4o-mini` + `text-embedding-3-small`), **Google Gemini**, or **Groq**, with an offline extractive fallback when no API key is configured.
+2. **Contract Clause & Risk Extraction (`Pydantic v2`)**:
+   - Extracts signatories, organizations, dates, deadlines, monetary caps, payment terms, critical clauses, and risk levels (`high` / `medium` / `low`).
+3. **Word-Level Redline Comparison Engine**:
+   - Sequence-aligned clause diffing and word-level token alignment (`difflib.SequenceMatcher` + `WordLevelDiffEngine`) with dynamic executive summaries and risk flags for any two documents.
+4. **Multi-Format Document Ingestion**:
+   - Parses PDF (`PyMuPDF`), Word (`python-docx`), Excel/CSV (`pandas`, `openpyxl`), and TXT into page-preserving chunks with SimHash deduplication, OCR normalization, and PII detection.
+5. **Audit Trails & ReportLab PDF Exports**:
+   - SHA-256 hash-chained activity logs (`/api/reports/verify-audit-chain`) and downloadable PDF executive audit reports (`/api/reports/pdf`).
 
 ---
 
-## Technology Stack
+## Tech Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS, Lucide React, React Router v7.
-- **Backend**: Python 3.13 / FastAPI, Pydantic v2, SQLAlchemy, Alembic, PyJWT, Bcrypt.
-- **Document Processing**: PyMuPDF (`fitz`), `python-docx`, `pandas`, `openpyxl`.
-- **Retrieval & RAG**: 128-dim deterministic vector embeddings, Cosine similarity, BM25 scoring, Hybrid RRF.
-- **Reporting**: ReportLab PDF generator.
-- **Database**: SQLite (local development), PostgreSQL with `pgvector` (production Docker).
-- **Testing**: Pytest, FastAPI TestClient, HTTPX.
-- **Deployment**: Docker, Docker Compose, Nginx.
+- **Language & Backend**: Python 3.11+, FastAPI, Uvicorn, Pydantic v2, SQLAlchemy 2.x
+- **AI & Agentic Framework**: LangChain (`langchain-core`, `langchain-openai`, `langchain-google-genai`, `langchain-groq`), LangGraph (`StateGraph`)
+- **Database & Vector Storage**: PostgreSQL (`pgvector` in production) / SQLite (local dev)
+- **Cache & Task State**: Redis (with automatic in-memory fallback)
+- **Frontend Dashboard**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router v7
+- **API Testing**: Postman Collection ([DocuMind.postman_collection.json](file:///d:/Project/DocuMind/docs/DocuMind.postman_collection.json)) & Pytest
 
 ---
 
-## Getting Started
+## Local Setup & Running
 
-### 1. Prerequisites
-- Python 3.11+
-- Node.js 18+ (Node 20+ recommended)
-- Git
-
-### 2. Clone Repository
-```bash
-git clone https://github.com/your-username/DocuMind.git
-cd DocuMind
-```
-
-### 3. Environment Setup
+### 1. Environment Configuration
 ```bash
 cp .env.example .env
 ```
+Add your server-side API key (`OPENAI_API_KEY`, `GEMINI_API_KEY`, or `GROQ_API_KEY`) to `.env`. Never commit `.env`.
 
-### 4. Backend Startup
+### 2. Install & Run Backend (FastAPI on port `8000`)
 ```bash
-# Install Python dependencies
 pip install -r backend/requirements.txt
-
-# Start FastAPI backend engine on port 8000
 python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-The backend initializes the database and seeds demo documents, collections, and audit logs automatically.  
-API documentation is available at `http://localhost:8000/docs`.
+Swagger UI: `http://localhost:8000/docs`
 
-### 5. Frontend Startup
+### 3. Install & Run Frontend (React + Vite on port `5173`)
 ```bash
 cd client
 npm install
 npm run dev
 ```
-The application will launch on `http://localhost:5173`.  
-Vite automatically proxies `/api` requests to `http://localhost:8000`.
+Or run both from the repository root:
+```bash
+npm run dev
+```
 
----
-
-## Demo Credentials
-
-You can sign in with the pre-seeded enterprise account or click **"One-Click Demo Login"** on the login screen:
-
+### Demo Credentials
 - **Email**: `alex.morgan@documind.io`
 - **Password**: `demo12345`
 
 ---
 
-## Running the Automated Test Suite
+## Testing & Postman
 
-The backend contains a test suite covering authentication, file extraction, semantic chunking, hybrid RAG, structured extraction, comparisons, PDF reporting, and API endpoints:
-
+### Automated Pytest Suite
 ```bash
-# Run all tests
 python -m pytest backend/tests -v
 ```
 
-Expected result:
-```
-======================= 21 passed in 4.47s =======================
-```
-
----
-
-## Production Deployment with Docker Compose
-
-To orchestrate the full stack (FastAPI backend, React frontend with Nginx, PostgreSQL with pgvector, and Redis):
-
+### Frontend Type-Check & Build
 ```bash
-docker-compose up --build -d
+cd client && npm run build
 ```
 
-- **Frontend Application**: `http://localhost:5173`
-- **Backend API & Swagger Docs**: `http://localhost:8000/docs`
-- **PostgreSQL Database**: `localhost:5432`
-- **Redis Cache**: `localhost:6379`
+### Postman API Testing
+Import [docs/DocuMind.postman_collection.json](file:///d:/Project/DocuMind/docs/DocuMind.postman_collection.json) into Postman, run **Authentication → Login**, and test every endpoint with automatically populated `{{token}}`.
 
 ---
 
-## API Endpoints Reference
+## PaaS Deployment (Render + Vercel) & Docker
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/health` | Health check and indexing statistics |
-| `POST` | `/api/auth/login` | User login and JWT token issuance |
-| `GET` | `/api/auth/me` | Current authenticated user profile |
-| `GET` | `/api/documents` | List user documents with filters & sorting |
-| `POST` | `/api/documents/upload` | Upload & extract document (PDF, DOCX, XLSX, TXT) |
-| `POST` | `/api/documents/{id}/extract-structured` | Run Pydantic structured entity extraction |
-| `GET` | `/api/collections` | List workspace collections |
-| `GET` | `/api/chat/conversations` | List conversation threads |
-| `POST` | `/api/chat/query` | Grounded hybrid RAG question-answering |
-| `GET` | `/api/search` | Search documents (keyword, semantic, hybrid) |
-| `POST` | `/api/compare` | Compare two documents with redline diff |
-| `GET` | `/api/reports/pdf` | Download ReportLab executive audit PDF |
-| `GET` | `/api/reports/export?format=csv` | Export immutable activity audit trail |
-
-| `GET` | `/api/health/live` | Kubernetes container liveness probe |
-| `GET` | `/api/health/ready` | Kubernetes deep database readiness probe |
-| `GET` | `/api/metrics` | Prometheus telemetry and latency percentiles |
+- **Render Blueprint (Backend + PostgreSQL + Redis)**: Use [render.yaml](file:///d:/Project/DocuMind/render.yaml) (or [Procfile](file:///d:/Project/DocuMind/Procfile)). Set `OPENAI_API_KEY` in Render environment variables.
+- **Vercel (Frontend)**: Deploy the `client/` directory using [client/vercel.json](file:///d:/Project/DocuMind/client/vercel.json) and set `VITE_API_URL=https://<your-backend-url>/api`.
+- **Docker Compose**:
+  ```bash
+  docker-compose up --build -d
+  ```
 
 ---
 
-## Architecture & Production Documentation
+## Key Documentation
 
-- **[Security & Compliance Matrix](file:///d:/Project/DocuMind/docs/SECURITY_AUDIT.md)**: SOC2 Type II, HIPAA ePHI, GDPR, and OWASP API Top 10 mitigations.
-- **[Production Deployment Runbook](file:///d:/Project/DocuMind/docs/DEPLOYMENT_RUNBOOK.md)**: Docker Compose, Kubernetes Helm charts, and disaster recovery.
-- **[19-Day Engineering Roadmap](file:///d:/Project/DocuMind/DEVELOPMENT_PLAN.md)**: Continuous, production-grade daily enhancements.
-
----
-
-## License
-
-Enterprise Proprietary & Confidential. Built for DocuMind Platform.
+- [Production Deployment Runbook](file:///d:/Project/DocuMind/docs/DEPLOYMENT_RUNBOOK.md)
+- [Security Audit & Compliance Matrix](file:///d:/Project/DocuMind/docs/SECURITY_AUDIT.md)
+- [Engineering Plan](file:///d:/Project/DocuMind/DEVELOPMENT_PLAN.md)

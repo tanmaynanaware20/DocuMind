@@ -1,16 +1,16 @@
 {
   "name": "documind",
-  "version": "1.0.0",
-  "description": "DocuMind - Intelligent Document Analysis, Q&A and Management Platform",
+  "version": "2.0.0",
+  "description": "DocuMind - AI Legal Document Analysis & Contract Assistant (FastAPI + LangGraph + React)",
   "private": true,
   "scripts": {
     "dev": "node run-dev.js",
     "dev:client": "cd client && npm run dev",
-    "dev:server": "cd server && npm run dev",
+    "dev:backend": "python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload",
     "build:client": "cd client && npm run build",
-    "build:server": "cd server && npm run build",
-    "build": "npm run build:server && npm run build:client",
-    "start": "cd server && npm start"
+    "build": "npm run build:client",
+    "test:backend": "python -m pytest backend/tests -v",
+    "start": "python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -26,12 +26,18 @@ function runProcess(name, cmd, args, cwd, color) {
   return proc;
 }
 
-console.log('\x1b[36m%s\x1b[0m', '>>> Starting DocuMind Development Environment...');
-const server = runProcess('SERVER', 'npm', ['run', 'dev'], 'server', '32'); // green
-const client = runProcess('CLIENT', 'npm', ['run', 'dev'], 'client', '34'); // blue
+console.log('\x1b[36m%s\x1b[0m', '>>> Starting DocuMind (FastAPI + LangGraph Backend & React Client)...');
+const backend = runProcess(
+  'FASTAPI',
+  'python',
+  ['-m', 'uvicorn', 'backend.app.main:app', '--host', '0.0.0.0', '--port', '8000', '--reload'],
+  '.',
+  '32'
+);
+const client = runProcess('CLIENT', 'npm', ['run', 'dev'], 'client', '34');
 
 process.on('SIGINT', () => {
-  server.kill('SIGINT');
+  backend.kill('SIGINT');
   client.kill('SIGINT');
   process.exit();
 });
