@@ -28,12 +28,15 @@ class DocumentNotFoundException(DocuMindException):
             error_type="urn:documind:error:document-not-found"
         )
 
+HTTP_422_UNPROCESSABLE = getattr(status, "HTTP_422_UNPROCESSABLE_CONTENT", 422)
+
+
 class DocumentParsingException(DocuMindException):
     def __init__(self, filename: str, reason: str):
         super().__init__(
             title="Document Parsing Failed",
             detail=f"Failed to extract document '{filename}'. Reason: {reason}",
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=HTTP_422_UNPROCESSABLE,
             error_type="urn:documind:error:parsing-failure"
         )
 

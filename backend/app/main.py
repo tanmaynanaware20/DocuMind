@@ -1,6 +1,7 @@
 import os
 import json
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional, List
 from pydantic import BaseModel
@@ -73,6 +74,13 @@ tags_metadata = [
     }
 ]
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Manage FastAPI application startup and shutdown lifecycle."""
+    seed_initial_data()
+    yield
+
+
 app = FastAPI(
     title="DocuMind API",
     description=(
@@ -83,6 +91,7 @@ app = FastAPI(
     ),
     version="3.0.0",
     openapi_tags=tags_metadata,
+    lifespan=lifespan,
     contact={
         "name": "DocuMind Enterprise Engineering",
         "url": "https://github.com/tanmaynanaware20/DocuMind",
@@ -111,9 +120,8 @@ REPORTS_DIR = os.path.join(os.path.dirname(__file__), "../reports")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(REPORTS_DIR, exist_ok=True)
 
-# Seed database on startup if empty
-@app.on_event("startup")
-def startup_seed_data():
+def seed_initial_data() -> None:
+    """Seed baseline demo user, collections, documents, and audit entries if missing."""
     from .database import SessionLocal
     db = SessionLocal()
     try:
