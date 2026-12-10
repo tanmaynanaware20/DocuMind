@@ -425,6 +425,81 @@ def _index_document_chunks(db: Session, doc: Document, pages: Optional[List[dict
     db.commit()
     return persisted
 
+DEFAULT_AVATAR_URL = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80"
+
+DEFAULT_USER_PREFERENCES = {
+    "theme": "system",
+    "aiModel": "Gemini 1.5 Pro (Multimodal Document Engine)",
+    "ocrEngine": "DocuMind Neural Layout OCR v3",
+    "autoSummarize": True,
+    "emailNotifications": True,
+    "citationConfidenceThreshold": 0.85,
+}
+
+
+def _get_user_preferences(user_id: str) -> dict:
+    prefs = dict(DEFAULT_USER_PREFERENCES)
+    stored = redis_cache.get_json(f"documind:prefs:{user_id}")
+    if isinstance(stored, dict):
+        for key in DEFAULT_USER_PREFERENCES:
+            if key in stored:
+                prefs[key] = stored[key]
+    return prefs
+
+
+def _save_user_preferences(user_id: str, updates: dict) -> dict:
+    prefs = _get_user_preferences(user_id)
+    for key in DEFAULT_USER_PREFERENCES:
+        if key in updates:
+            val = updates[key]
+            if key == "citationConfidenceThreshold":
+                try:
+                    val = round(min(1.0, max(0.0, float(val))), 2)
+                except (TypeError, ValueError):
+                    continue
+            prefs[key] = val
+    redis_cache.set_json(f"documind:prefs:{user_id}", prefs, ttl_seconds=86400 * 30)
+    return prefs
+
+
+def _serialize_user(user: User) -> dict:
+    """Build a consistent user profile payload shared across auth and settings endpoints."""
+    return {
+        "id": user.id,
+        "name": user.full_name,
+        "email": user.email,
+        "role": user.role,
+        "department": user.department,
+        "avatar": user.avatar_url or DEFAULT_AVATAR_URL,
+        "organization": user.organization,
+        "plan": user.plan,
+        "twoFactorEnabled": user.two_factor_enabled,
+        "sessions": [
+            {
+                "id": s.id,
+                "device": s.device,
+                "ip": s.ip_address,
+                "location": s.location,
+                "lastActive": s.last_active,
+                "isCurrent": s.is_current,
+            }
+            for s in (user.sessions or [])
+        ],
+        "apiKeys": [
+            {
+                "id": k.id,
+                "name": k.name,
+                "prefix": k.prefix,
+                "createdAt": k.created_at.strftime("%Y-%m-%d") if k.created_at else "",
+                "lastUsed": k.last_used,
+                "status": k.status,
+            }
+            for k in (user.api_keys or [])
+        ],
+        "preferences": _get_user_preferences(user.id),
+    }
+
+
 def doc_to_response(doc: Document) -> dict:
     return {
         "id": doc.id,
@@ -552,33 +627,7 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
     token = create_access_token({"sub": user.id, "email": user.email})
     return {
         "token": token,
-        "user": {
-            "id": user.id,
-            "name": user.full_name,
-            "email": user.email,
-            "role": user.role,
-            "department": user.department,
-            "avatar": user.avatar_url or "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80",
-            "organization": user.organization,
-            "plan": user.plan,
-            "twoFactorEnabled": user.two_factor_enabled,
-            "sessions": [
-                {"id": s.id, "device": s.device, "ip": s.ip_address, "location": s.location, "lastActive": s.last_active, "isCurrent": s.is_current}
-                for s in user.sessions
-            ],
-            "apiKeys": [
-                {"id": k.id, "name": k.name, "prefix": k.prefix, "createdAt": k.created_at.strftime("%Y-%m-%d"), "lastUsed": k.last_used, "status": k.status}
-                for k in user.api_keys
-            ],
-            "preferences": {
-                "theme": "system",
-                "aiModel": "Gemini 1.5 Pro (Multimodal Document Engine)",
-                "ocrEngine": "DocuMind Neural Layout OCR v3",
-                "autoSummarize": True,
-                "emailNotifications": True,
-                "citationConfidenceThreshold": 0.85
-            }
-        }
+        "user": _serialize_user(user),
     }
 
 @app.post("/api/auth/register")
@@ -602,59 +651,13 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
     token = create_access_token({"sub": new_user.id, "email": new_user.email})
     return {
         "token": token,
-        "user": {
-            "id": new_user.id,
-            "name": new_user.full_name,
-            "email": new_user.email,
-            "role": new_user.role,
-            "department": new_user.department,
-            "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80",
-            "organization": new_user.organization,
-            "plan": new_user.plan,
-            "twoFactorEnabled": True,
-            "sessions": [],
-            "apiKeys": [],
-            "preferences": {
-                "theme": "system",
-                "aiModel": "Gemini 1.5 Pro (Multimodal Document Engine)",
-                "ocrEngine": "DocuMind Neural Layout OCR v3",
-                "autoSummarize": True,
-                "emailNotifications": True,
-                "citationConfidenceThreshold": 0.85
-            }
-        }
+        "user": _serialize_user(new_user),
     }
 
 @app.get("/api/auth/me")
 def get_me(user: User = Depends(get_current_user)):
     return {
-        "user": {
-            "id": user.id,
-            "name": user.full_name,
-            "email": user.email,
-            "role": user.role,
-            "department": user.department,
-            "avatar": user.avatar_url or "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80",
-            "organization": user.organization,
-            "plan": user.plan,
-            "twoFactorEnabled": user.two_factor_enabled,
-            "sessions": [
-                {"id": s.id, "device": s.device, "ip": s.ip_address, "location": s.location, "lastActive": s.last_active, "isCurrent": s.is_current}
-                for s in user.sessions
-            ],
-            "apiKeys": [
-                {"id": k.id, "name": k.name, "prefix": k.prefix, "createdAt": k.created_at.strftime("%Y-%m-%d"), "lastUsed": k.last_used, "status": k.status}
-                for k in user.api_keys
-            ],
-            "preferences": {
-                "theme": "system",
-                "aiModel": "Gemini 1.5 Pro (Multimodal Document Engine)",
-                "ocrEngine": "DocuMind Neural Layout OCR v3",
-                "autoSummarize": True,
-                "emailNotifications": True,
-                "citationConfidenceThreshold": 0.85
-            }
-        }
+        "user": _serialize_user(user),
     }
 
 @app.post("/api/auth/logout")
@@ -1570,33 +1573,7 @@ def download_pdf_report(db: Session = Depends(get_db)):
 @app.get("/api/settings")
 def get_settings(user: User = Depends(get_current_user)):
     return {
-        "user": {
-            "id": user.id,
-            "name": user.full_name,
-            "email": user.email,
-            "role": user.role,
-            "department": user.department,
-            "avatar": user.avatar_url or "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80",
-            "organization": user.organization,
-            "plan": user.plan,
-            "twoFactorEnabled": user.two_factor_enabled,
-            "sessions": [
-                {"id": s.id, "device": s.device, "ip": s.ip_address, "location": s.location, "lastActive": s.last_active, "isCurrent": s.is_current}
-                for s in user.sessions
-            ],
-            "apiKeys": [
-                {"id": k.id, "name": k.name, "prefix": k.prefix, "createdAt": k.created_at.strftime("%Y-%m-%d"), "lastUsed": k.last_used, "status": k.status}
-                for k in user.api_keys
-            ],
-            "preferences": {
-                "theme": "system",
-                "aiModel": "Gemini 1.5 Pro (Multimodal Document Engine)",
-                "ocrEngine": "DocuMind Neural Layout OCR v3",
-                "autoSummarize": True,
-                "emailNotifications": True,
-                "citationConfidenceThreshold": 0.85
-            }
-        },
+        "user": _serialize_user(user),
         "availableModels": [
             {"id": "gemini-1.5-pro", "name": "Gemini 1.5 Pro (Multimodal Document Engine)", "latency": "Fast (180ms)", "contextWindow": "2M Tokens"},
             {"id": "gpt-4o", "name": "GPT-4o Document Specialist", "latency": "Moderate (320ms)", "contextWindow": "128k Tokens"},
@@ -1623,8 +1600,9 @@ def update_profile(body: dict, db: Session = Depends(get_db), user: User = Depen
     return get_settings(user)
 
 @app.patch("/api/settings/preferences")
-def update_preferences(body: dict):
-    return {"preferences": body}
+def update_preferences(body: dict, user: User = Depends(get_current_user)):
+    prefs = _save_user_preferences(user.id, body)
+    return {"preferences": prefs}
 
 @app.post("/api/settings/api-keys")
 def create_api_key(body: dict, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
