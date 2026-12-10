@@ -59,6 +59,17 @@ class TaskQueueDispatcher:
                 task["completed_at"] = time.time()
             self._persist(task_id, task)
 
+    def complete_task(self, task_id: str, result: Optional[Dict[str, Any]] = None) -> None:
+        """Mark an ingestion task as completed and persist optional result telemetry."""
+        task = self.get_task(task_id)
+        if task:
+            task["progress"] = 100
+            task["status"] = TaskStatus.SUCCESS.value
+            task["completed_at"] = time.time()
+            if result is not None:
+                task["result"] = result
+            self._persist(task_id, task)
+
     def fail_task(self, task_id: str, error_message: str):
         task = self.get_task(task_id)
         if task:

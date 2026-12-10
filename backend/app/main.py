@@ -759,7 +759,15 @@ async def upload_document(
         db.refresh(new_doc)
 
         chunk_count = _index_document_chunks(db, new_doc, extracted.pages)
-        task_dispatcher.update_progress(task_id, 100)
+        task_dispatcher.complete_task(
+            task_id,
+            {
+                "documentId": new_doc.id,
+                "chunksIndexed": chunk_count,
+                "ocrQualityScore": ocr_quality.get("quality_score", 1.0),
+                "piiTypesFlagged": len(pii_findings),
+            },
+        )
 
         log = ActivityLog(
             user_id=user.id,
@@ -780,6 +788,15 @@ async def upload_document(
     except Exception as exc:
         task_dispatcher.fail_task(task_id, str(exc))
         raise HTTPException(status_code=422, detail=f"Failed to process document: {exc}")
+
+@app.get("/api/tasks/{task_id}", tags=["Document Management & Parsing"], summary="Get ingestion task status")
+def get_ingestion_task_status(task_id: str):
+    """Return progress, lifecycle status, and completion metadata for an ingestion task."""
+    task = task_dispatcher.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail=f"Task '{task_id}' not found")
+    return {"task": task}
+
 
 @app.post("/api/documents/{document_id}/reindex")
 def reindex_document(document_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
