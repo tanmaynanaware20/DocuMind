@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -9,30 +9,46 @@ import { Navbar } from './components/common/Navbar';
 import { Footer } from './components/common/Footer';
 import { AppLayout } from './components/layout/AppLayout';
 
-// Public Pages
-import { LandingPage } from './pages/public/LandingPage';
-import { FeaturesPage } from './pages/public/FeaturesPage';
-import { SolutionsPage } from './pages/public/SolutionsPage';
-import { PricingPage } from './pages/public/PricingPage';
-import { SecurityPage } from './pages/public/SecurityPage';
-import { PrivacyPage } from './pages/public/PrivacyPage';
-import { TermsPage } from './pages/public/TermsPage';
+function lazyPage<T extends React.ComponentType<object>, K extends string>(
+  loader: () => Promise<Record<K, T>>,
+  exportName: K
+) {
+  return lazy(async () => {
+    const mod = await loader();
+    return { default: mod[exportName] };
+  });
+}
 
-// Auth Pages
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+// Public Pages (route-level code-split)
+const LandingPage = lazyPage(() => import('./pages/public/LandingPage'), 'LandingPage');
+const FeaturesPage = lazyPage(() => import('./pages/public/FeaturesPage'), 'FeaturesPage');
+const SolutionsPage = lazyPage(() => import('./pages/public/SolutionsPage'), 'SolutionsPage');
+const PricingPage = lazyPage(() => import('./pages/public/PricingPage'), 'PricingPage');
+const SecurityPage = lazyPage(() => import('./pages/public/SecurityPage'), 'SecurityPage');
+const PrivacyPage = lazyPage(() => import('./pages/public/PrivacyPage'), 'PrivacyPage');
+const TermsPage = lazyPage(() => import('./pages/public/TermsPage'), 'TermsPage');
 
-// App Pages
-import { DashboardPage } from './pages/app/DashboardPage';
-import { DocumentsPage } from './pages/app/DocumentsPage';
-import { CollectionsPage } from './pages/app/CollectionsPage';
-import { ChatPage } from './pages/app/ChatPage';
-import { ComparePage } from './pages/app/ComparePage';
-import { SearchPage } from './pages/app/SearchPage';
-import { ReportsPage } from './pages/app/ReportsPage';
-import { ActivityPage } from './pages/app/ActivityPage';
-import { SettingsPage } from './pages/app/SettingsPage';
+// Auth Pages (route-level code-split)
+const LoginPage = lazyPage(() => import('./pages/auth/LoginPage'), 'LoginPage');
+const RegisterPage = lazyPage(() => import('./pages/auth/RegisterPage'), 'RegisterPage');
+const ForgotPasswordPage = lazyPage(() => import('./pages/auth/ForgotPasswordPage'), 'ForgotPasswordPage');
+
+// App Pages (route-level code-split)
+const DashboardPage = lazyPage(() => import('./pages/app/DashboardPage'), 'DashboardPage');
+const DocumentsPage = lazyPage(() => import('./pages/app/DocumentsPage'), 'DocumentsPage');
+const CollectionsPage = lazyPage(() => import('./pages/app/CollectionsPage'), 'CollectionsPage');
+const ChatPage = lazyPage(() => import('./pages/app/ChatPage'), 'ChatPage');
+const ComparePage = lazyPage(() => import('./pages/app/ComparePage'), 'ComparePage');
+const SearchPage = lazyPage(() => import('./pages/app/SearchPage'), 'SearchPage');
+const ReportsPage = lazyPage(() => import('./pages/app/ReportsPage'), 'ReportsPage');
+const ActivityPage = lazyPage(() => import('./pages/app/ActivityPage'), 'ActivityPage');
+const SettingsPage = lazyPage(() => import('./pages/app/SettingsPage'), 'SettingsPage');
+
+const RouteFallback: React.FC = () => (
+  <div className="min-h-[60vh] flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+    <div className="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+  </div>
+);
 
 // Public wrapper layout with Navbar & Footer
 const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -66,7 +82,8 @@ export function App() {
       <AuthProvider>
         <ToastProvider>
           <BrowserRouter>
-            <Routes>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
             {/* Public Pages */}
             <Route path="/" element={<PublicLayout><LandingPage /></PublicLayout>} />
             <Route path="/features" element={<PublicLayout><FeaturesPage /></PublicLayout>} />
@@ -103,8 +120,9 @@ export function App() {
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
       </ToastProvider>
     </AuthProvider>
   </ThemeProvider>
