@@ -1,3 +1,5 @@
+import csv
+import io
 import os
 import json
 import uuid
@@ -1508,28 +1510,55 @@ def get_activity_logs(type: Optional[str] = None, limit: int = 50, db: Session =
         "total": len(logs)
     }
 
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitize_csv_cell(value: Optional[str]) -> str:
+    """Neutralize spreadsheet formula injection in exported CSV cells."""
+    text_val = "" if value is None else str(value)
+    if text_val.startswith(CSV_FORMULA_PREFIXES):
+        return f"'{text_val}"
+    return text_val
+
+
 @app.get("/api/reports/export")
 def export_reports(format: str = Query("csv"), db: Session = Depends(get_db)):
     logs = db.query(ActivityLog).order_by(ActivityLog.created_at.desc()).all()
-    user = db.query(User).first()
-    u_name = user.full_name if user else "Alex Morgan"
+    user_names = {u.id: u.full_name for u in db.query(User).all()}
 
     if format == "json":
         data = [
-            {"id": l.id, "timestamp": l.created_at.isoformat(), "user": u_name, "action": l.action, "type": l.target_type, "target": l.target_title, "status": l.status, "details": l.details}
+            {
+                "id": l.id,
+                "timestamp": l.created_at.isoformat() if l.created_at else "",
+                "user": user_names.get(l.user_id, "Alex Morgan"),
+                "action": l.action,
+                "type": l.target_type,
+                "target": l.target_title,
+                "status": l.status,
+                "details": l.details,
+            }
             for l in logs
         ]
         return Response(content=json.dumps(data, indent=2), media_type="application/json", headers={"Content-Disposition": "attachment; filename=documind_audit_logs.json"})
 
-    # CSV
-    lines = ["ID,Timestamp,User,Action,Target Type,Target Title,Status,Details"]
+    # CSV with RFC-4180 quoting and formula-injection neutralization
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["ID", "Timestamp", "User", "Action", "Target Type", "Target Title", "Status", "Details"])
     for l in logs:
-        clean_title = (l.target_title or "").replace('"', '""')
-        clean_details = (l.details or "").replace('"', '""')
-        lines.append(f'{l.id},{l.created_at.isoformat()},{u_name},"{l.action}",{l.target_type},"{clean_title}",{l.status},"{clean_details}"')
+        writer.writerow([
+            _sanitize_csv_cell(l.id),
+            _sanitize_csv_cell(l.created_at.isoformat() if l.created_at else ""),
+            _sanitize_csv_cell(user_names.get(l.user_id, "Alex Morgan")),
+            _sanitize_csv_cell(l.action),
+            _sanitize_csv_cell(l.target_type),
+            _sanitize_csv_cell(l.target_title),
+            _sanitize_csv_cell(l.status),
+            _sanitize_csv_cell(l.details),
+        ])
 
-    csv_content = "\n".join(lines)
-    return Response(content=csv_content, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=documind_audit_logs.csv"})
+    return Response(content=buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=documind_audit_logs.csv"})
 
 @app.get("/api/reports/verify-audit-chain")
 def verify_audit_chain(db: Session = Depends(get_db)):

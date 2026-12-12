@@ -103,3 +103,15 @@ def test_activity_export():
     res_json = client.get("/api/reports/export?format=json")
     assert res_json.status_code == 200
     assert isinstance(res_json.json(), list)
+
+
+def test_csv_formula_injection_sanitization():
+    from backend.app.main import _sanitize_csv_cell
+
+    assert _sanitize_csv_cell("=CMD|'/C calc'!A0") == "'=CMD|'/C calc'!A0"
+    assert _sanitize_csv_cell("+1+1") == "'+1+1"
+    assert _sanitize_csv_cell("-2+3") == "'-2+3"
+    assert _sanitize_csv_cell("@SUM(1,2)") == "'@SUM(1,2)"
+    assert _sanitize_csv_cell("\t=1+1") == "'\t=1+1"
+    assert _sanitize_csv_cell("Normal title, \"quoted\"") == 'Normal title, "quoted"'
+    assert _sanitize_csv_cell(None) == ""
