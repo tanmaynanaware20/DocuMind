@@ -584,8 +584,10 @@ def metrics(db: Session = Depends(get_db)):
     chunk_count = db.query(DocumentChunk).count()
     conversation_count = db.query(Conversation).count()
     uptime_sec = int((datetime.now(timezone.utc) - START_TIME).total_seconds())
+    p50_ms = telemetry_tracker.p50_latency_ms()
     p95_ms = telemetry_tracker.p95_latency_ms()
     req_total = telemetry_tracker.total_requests
+    status_counts = telemetry_tracker.status_counts()
     cache_status = redis_cache.health_check()
     cache_connected = 1 if cache_status.get("connected") else 0
 
@@ -608,6 +610,14 @@ def metrics(db: Session = Depends(get_db)):
         "# HELP documind_requests_total Total HTTP requests handled since startup\n"
         "# TYPE documind_requests_total counter\n"
         f"documind_requests_total {req_total}\n\n"
+        "# HELP documind_requests_status_total Total HTTP responses grouped by status class\n"
+        "# TYPE documind_requests_status_total counter\n"
+        f'documind_requests_status_total{{class="2xx"}} {status_counts["2xx"]}\n'
+        f'documind_requests_status_total{{class="4xx"}} {status_counts["4xx"]}\n'
+        f'documind_requests_status_total{{class="5xx"}} {status_counts["5xx"]}\n\n'
+        "# HELP documind_p50_latency_ms 50th percentile (median) request latency in milliseconds\n"
+        "# TYPE documind_p50_latency_ms gauge\n"
+        f"documind_p50_latency_ms {p50_ms}\n\n"
         "# HELP documind_p95_latency_ms 95th percentile request latency in milliseconds\n"
         "# TYPE documind_p95_latency_ms gauge\n"
         f"documind_p95_latency_ms {p95_ms}\n\n"
