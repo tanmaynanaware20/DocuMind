@@ -66,6 +66,23 @@ def test_search_api():
     assert "snippet" in first
     assert "matchScore" in first
     assert "page" in first
+    assert data["searchType"] == "hybrid"
+
+
+def test_search_api_collection_and_mode_filtering():
+    res_legal = client.get("/api/search?q=liability&search_type=keyword&collection=col_legal")
+    assert res_legal.status_code == 200
+    legal_data = res_legal.json()
+    assert legal_data["searchType"] == "keyword"
+    assert legal_data["collection"] == "col_legal"
+    assert len(legal_data["results"]) > 0
+    assert all("col_legal" in r["document"]["collections"] for r in legal_data["results"])
+
+    res_finance = client.get("/api/search?q=liability&search_type=semantic&collection=col_finance")
+    assert res_finance.status_code == 200
+    fin_data = res_finance.json()
+    assert fin_data["searchType"] == "semantic"
+    assert all("col_finance" in r["document"]["collections"] for r in fin_data["results"])
 
 def test_compare_api():
     res = client.post("/api/compare", json={

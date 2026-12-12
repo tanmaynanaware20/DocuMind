@@ -1341,11 +1341,21 @@ def clear_chat_history():
 
 # ----------------- Search Engine Routes -----------------
 @app.get("/api/search")
-def search(q: str = Query("", min_length=0), search_type: str = Query("hybrid"), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def search(
+    q: str = Query("", min_length=0),
+    search_type: str = Query("hybrid"),
+    collection: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    normalized_type = search_type if search_type in ("hybrid", "semantic", "keyword") else "hybrid"
     if not q or not q.strip():
-        return {"results": [], "total": 0}
+        return {"results": [], "total": 0, "searchType": normalized_type, "collection": collection or "all"}
 
-    docs = db.query(Document).all()
+    if collection and collection != "all":
+        docs = db.query(Document).join(Document.collections).filter(Collection.id == collection).all()
+    else:
+        docs = db.query(Document).all()
     all_chunks = []
     for d in docs:
         doc_resp = doc_to_response(d)
@@ -1370,7 +1380,7 @@ def search(q: str = Query("", min_length=0), search_type: str = Query("hybrid"),
                     "content": p
                 })
 
-    scored = RAGService.search_chunks(all_chunks, q, search_type=search_type, top_k=10)
+    scored = RAGService.search_chunks(all_chunks, q, search_type=normalized_type, top_k=10)
     results = []
     for chunk, score in scored:
         results.append({
@@ -1380,10 +1390,10 @@ def search(q: str = Query("", min_length=0), search_type: str = Query("hybrid"),
             "page": chunk["page_number"]
         })
 
-    db.add(SearchHistory(user_id=user.id, query_text=q, search_type=search_type, result_count=len(results)))
+    db.add(SearchHistory(user_id=user.id, query_text=q, search_type=normalized_type, result_count=len(results)))
     db.commit()
 
-    return {"results": results, "total": len(results)}
+    return {"results": results, "total": len(results), "searchType": normalized_type, "collection": collection or "all"}
 
 # ----------------- Document Comparison Routes -----------------
 @app.post("/api/compare")

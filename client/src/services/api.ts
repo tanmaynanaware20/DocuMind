@@ -210,7 +210,13 @@ export const api = {
     return request<{ success: boolean }>('/chat/history', { method: 'DELETE' });
   },
 
-  async search(q: string) {
+  async search(q: string, options?: { searchType?: 'hybrid' | 'semantic' | 'keyword'; collection?: string }) {
+    const query = new URLSearchParams();
+    query.set('q', q);
+    if (options?.searchType) query.set('search_type', options.searchType);
+    if (options?.collection && options.collection !== 'all') {
+      query.set('collection', options.collection);
+    }
     return request<{
       results: Array<{
         document: DocumentItem;
@@ -219,7 +225,9 @@ export const api = {
         page: number;
       }>;
       total: number;
-    }>(`/search?q=${encodeURIComponent(q)}`);
+      searchType?: string;
+      collection?: string;
+    }>(`/search?${query.toString()}`);
   },
 
   // Compare

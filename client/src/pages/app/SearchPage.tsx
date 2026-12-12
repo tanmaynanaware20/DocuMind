@@ -51,16 +51,24 @@ export const SearchPage: React.FC = () => {
     handleSearch('liability limit or SLA uptime', 'hybrid');
   }, []);
 
-  const handleSearch = async (searchTerm?: string, type?: 'hybrid' | 'semantic' | 'keyword') => {
+  const handleSearch = async (
+    searchTerm?: string,
+    type?: 'hybrid' | 'semantic' | 'keyword',
+    collection?: string
+  ) => {
     const q = (searchTerm !== undefined ? searchTerm : query).trim();
     if (!q) return;
 
     const sType = type || searchType;
+    const sCollection = collection !== undefined ? collection : collectionFilter;
     setIsLoading(true);
     setHasSearched(true);
 
     try {
-      const res = await api.search(q);
+      const res = await api.search(q, {
+        searchType: sType,
+        collection: sCollection,
+      });
       setResults(res.results);
 
       if (!searchHistory.includes(q)) {
@@ -172,7 +180,11 @@ export const SearchPage: React.FC = () => {
             <Filter className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={collectionFilter}
-              onChange={(e) => setCollectionFilter(e.target.value)}
+              onChange={(e) => {
+                const nextCol = e.target.value;
+                setCollectionFilter(nextCol);
+                handleSearch(query, searchType, nextCol);
+              }}
               className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none"
             >
               <option value="all">All Collections</option>
@@ -207,7 +219,14 @@ export const SearchPage: React.FC = () => {
       <div className="space-y-3">
         <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
           <span>Found {results.length} relevant passages</span>
-          <span>Ranking: Reciprocal Rank Fusion (k=60)</span>
+          <span>
+            Ranking:{' '}
+            {searchType === 'semantic'
+              ? 'Dense Cosine Vector Similarity'
+              : searchType === 'keyword'
+                ? 'Sparse BM25 Exact Match'
+                : 'Reciprocal Rank Fusion (k=60)'}
+          </span>
         </div>
 
         {results.length === 0 && hasSearched ? (
