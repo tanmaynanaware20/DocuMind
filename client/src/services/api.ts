@@ -12,6 +12,19 @@ import {
 
 const API_BASE = (import.meta as any).env?.VITE_API_URL || '/api';
 
+function extractErrorMessage(errData: any, fallback: string): string {
+  if (!errData || typeof errData !== 'object') return fallback;
+  if (typeof errData.detail === 'string' && errData.detail.trim()) {
+    return errData.detail;
+  }
+  if (Array.isArray(errData.detail) && errData.detail.length > 0) {
+    return errData.detail
+      .map((item: any) => item?.msg || JSON.stringify(item))
+      .join('; ');
+  }
+  return errData.error || errData.message || errData.title || fallback;
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('dm_token');
   const headers = new Headers(options.headers || {});
@@ -30,12 +43,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (!response.ok) {
-    let errMessage = 'An error occurred';
+    let errMessage = response.statusText || 'An error occurred';
     try {
       const errData = await response.json();
-      errMessage = errData.error || errData.message || response.statusText;
+      errMessage = extractErrorMessage(errData, errMessage);
     } catch {
-      errMessage = response.statusText;
+      errMessage = response.statusText || errMessage;
     }
     throw new Error(errMessage);
   }

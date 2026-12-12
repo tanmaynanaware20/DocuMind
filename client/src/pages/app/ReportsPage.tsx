@@ -20,8 +20,10 @@ import { api } from '../../services/api';
 import { DocumentItem, DashboardStats } from '../../types';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
+import { useToast } from '../../context/ToastContext';
 
 export const ReportsPage: React.FC = () => {
+  const toast = useToast();
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [selectedDocId, setSelectedDocId] = useState<string>('all');
@@ -61,9 +63,10 @@ export const ReportsPage: React.FC = () => {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-    } catch (err) {
+      toast.success('PDF Report Ready', 'Executive Intelligence Report downloaded.');
+    } catch (err: any) {
       console.error('PDF generation error:', err);
-      alert('Could not download PDF report.');
+      toast.error('PDF Download Failed', err?.message || 'Could not download PDF report.');
     } finally {
       setIsGeneratingPdf(false);
     }

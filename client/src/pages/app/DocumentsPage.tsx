@@ -26,8 +26,10 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { CardSkeleton } from '../../components/common/Skeleton';
 import { UploadModal } from '../../components/documents/UploadModal';
 import { DocumentPreviewModal } from '../../components/documents/DocumentPreviewModal';
+import { useToast } from '../../context/ToastContext';
 
 export const DocumentsPage: React.FC = () => {
+  const toast = useToast();
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [collections, setCollections] = useState<CollectionItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,8 +77,8 @@ export const DocumentsPage: React.FC = () => {
       if (searchParams.get('action') === 'upload') {
         setUploadModalOpen(true);
       }
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      toast.error('Failed to Load Documents', err?.message || 'Unable to fetch documents.');
     } finally {
       setIsLoading(false);
     }
@@ -96,8 +98,8 @@ export const DocumentsPage: React.FC = () => {
     try {
       const res = await api.updateDocument(doc.id, { starred: !doc.starred });
       setDocuments(prev => prev.map(d => (d.id === doc.id ? res.document : d)));
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      toast.error('Update Failed', err?.message || 'Unable to update document status.');
     }
   };
 
@@ -107,8 +109,9 @@ export const DocumentsPage: React.FC = () => {
       try {
         await api.deleteDocument(id);
         setDocuments(prev => prev.filter(d => d.id !== id));
-      } catch (err) {
-        console.error(err);
+        toast.info('Document Deleted', `"${title}" was removed from the repository.`);
+      } catch (err: any) {
+        toast.error('Delete Failed', err?.message || 'Unable to delete document.');
       }
     }
   };

@@ -24,10 +24,12 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useToast } from '../../context/ToastContext';
 
 export const SettingsPage: React.FC = () => {
   const { user, updateUser } = useAuth();
   const { theme, setTheme } = useTheme();
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'api' | 'ai' | 'billing'>('profile');
   const [searchParams] = useSearchParams();
@@ -69,9 +71,10 @@ export const SettingsPage: React.FC = () => {
       const res = await api.updateProfile({ name, role, department, organization });
       updateUser(res.user);
       setProfileSaved(true);
+      toast.success('Profile Updated', 'Your workspace profile details have been saved.');
       setTimeout(() => setProfileSaved(false), 2500);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      toast.error('Profile Update Failed', err?.message || 'Unable to save profile changes.');
     }
   };
 
@@ -86,9 +89,10 @@ export const SettingsPage: React.FC = () => {
         citationConfidenceThreshold: 0.85,
       });
       setPrefSaved(true);
+      toast.success('Preferences Saved', 'AI engine and workspace preferences persisted.');
       setTimeout(() => setPrefSaved(false), 2500);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      toast.error('Preferences Save Failed', err?.message || 'Unable to save preferences.');
     }
   };
 
@@ -101,8 +105,9 @@ export const SettingsPage: React.FC = () => {
       setApiKeys(prev => [res.apiKey, ...prev]);
       setGeneratedSecret(res.secret);
       setNewKeyName('');
-    } catch (err) {
-      console.error(err);
+      toast.success('API Key Generated', 'Copy your secret key now; it will not be shown again.');
+    } catch (err: any) {
+      toast.error('Key Generation Failed', err?.message || 'Unable to create API key.');
     }
   };
 
@@ -111,8 +116,9 @@ export const SettingsPage: React.FC = () => {
       try {
         await api.revokeApiKey(id);
         setApiKeys(prev => prev.filter(k => k.id !== id));
-      } catch (err) {
-        console.error(err);
+        toast.info('API Key Revoked', 'The selected key can no longer authenticate requests.');
+      } catch (err: any) {
+        toast.error('Revocation Failed', err?.message || 'Unable to revoke API key.');
       }
     }
   };
@@ -121,8 +127,9 @@ export const SettingsPage: React.FC = () => {
     try {
       await api.revokeSession(id);
       setSessions(prev => prev.filter(s => s.id !== id));
-    } catch (err) {
-      console.error(err);
+      toast.info('Session Terminated', 'The selected device session has been signed out.');
+    } catch (err: any) {
+      toast.error('Session Revocation Failed', err?.message || 'Unable to terminate session.');
     }
   };
 
