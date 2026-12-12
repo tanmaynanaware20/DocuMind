@@ -9,6 +9,17 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
     Sliding window in-memory rate limiter middleware for FastAPI.
     Tracks client IP request timestamps and enforces rate limits.
     """
+
+    EXEMPT_PATHS = {
+        "/api/health",
+        "/api/health/live",
+        "/api/health/ready",
+        "/api/metrics",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+    }
+
     def __init__(self, app, default_limit: int = 120, window_seconds: int = 60):
         super().__init__(app)
         self.default_limit = default_limit
@@ -16,15 +27,27 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         # client_ip -> list of timestamps
         self.clients: Dict[str, list] = {}
 
+    def _prune_stale_clients(self, window_start: float) -> None:
+        """Drop client buckets with no active timestamps inside the current window."""
+        stale_ips = [
+            ip for ip, timestamps in self.clients.items()
+            if not any(ts > window_start for ts in timestamps)
+        ]
+        for ip in stale_ips:
+            del self.clients[ip]
+
     async def dispatch(self, request: Request, call_next):
-        # Exempt health and metrics endpoints from rate limits
+        # Exempt health, readiness, and metrics endpoints from rate limits
         path = request.url.path
-        if path in ("/api/health", "/api/metrics", "/docs", "/openapi.json"):
+        if path in self.EXEMPT_PATHS:
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "127.0.0.1"
         now = time.time()
         window_start = now - self.window_seconds
+
+        if len(self.clients) > 256:
+            self._prune_stale_clients(window_start)
 
         # Clean old timestamps
         history = self.clients.get(client_ip, [])
